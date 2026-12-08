@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { snowflakeQuery } from '@/lib/snowflake'
+import { getUserScope } from '@/lib/user-scope'
 import { parseRate, type WellTestLookup } from '@/lib/well-test'
 
 export const dynamic = 'force-dynamic'
@@ -20,13 +21,34 @@ const NOT_FOUND: WellTestLookup = { found: false, testDate: null, oil: null, gas
 // (not a reservoir test), not flagged invalid, tied to a resolved well, not
 // dated in the future, and carrying at least one rate — the table also holds
 // placeholder rows with no volumes at all, which would pre-fill nothing.
+//
+// Production rates are asset-sensitive, so the caller's assets come from the
+// verified session (never the request) and the well must belong to one of
+// them. An empty asset list means unrestricted (admins / analysts), matching
+// lib/user-scope.ts.
 export async function GET(
   _req: Request,
   { params }: { params: { unitId: string } },
 ) {
   try {
+    const scope = await getUserScope()
+    if (!scope) return NextResponse.json({ error: 'Not authorized' }, { status: 401 })
+
     const unitId = (params.unitId || '').trim()
     if (!unitId) return NextResponse.json(NOT_FOUND)
+
+    const binds: string[] = [unitId]
+    let assetClause = ''
+    if (scope.assets.length > 0) {
+      assetClause = `
+        AND EXISTS (
+          SELECT 1
+          FROM FO_STAGE_DB.DEV_INTERMEDIATE.RETOOL_WELL_FACILITY rw
+          WHERE rw.UNITID = w.PRODVIEW_UNIT_ID
+            AND rw."Asset" IN (${scope.assets.map(() => '?').join(', ')})
+        )`
+      binds.push(...scope.assets)
+    }
 
     const sql = `
       SELECT
@@ -46,11 +68,11 @@ export async function GET(
           t.OIL_COND_RATE_BBL_PER_DAY IS NOT NULL
           OR t.GAS_RATE_MCF_PER_DAY IS NOT NULL
           OR t.WATER_RATE_BBL_PER_DAY IS NOT NULL
-        )
+        )${assetClause}
       ORDER BY t.TEST_DATE DESC, t._LOADED_AT DESC
       LIMIT 1
     `
-    const rows = await snowflakeQuery<Row>(sql, [unitId])
+    const rows = await snowflakeQuery<Row>(sql, binds)
     const row = rows[0]
     if (!row) return NextResponse.json(NOT_FOUND)
 

@@ -1057,7 +1057,14 @@ export default function MaintenanceTicketPage() {
                 userAssets={userAssets}
                 disabled={isReadOnly}
                 onChange={({ asset, field, well, facility, area, route }) => {
-                  setIrForm(f => ({ ...f, Asset: asset, Field: field, Well: well, Facility: facility, Area: area, Route: route }))
+                  setIrForm(f => ({
+                    ...f, Asset: asset, Field: field, Well: well, Facility: facility, Area: area, Route: route,
+                    // A well test belongs to the well it was taken on — never
+                    // carry the old well's rates over to a different well.
+                    ...(well !== f.Well
+                      ? { Well_Test_Oil_Rate: '', Well_Test_Gas_Rate: '', Well_Test_Water_Rate: '', Well_Test_Date: '' }
+                      : {}),
+                  }))
                 }}
               />
             )}
@@ -1097,7 +1104,9 @@ export default function MaintenanceTicketPage() {
                   date: (irForm.Well_Test_Date as string) || '',
                 }}
                 disabled={isReadOnly}
-                hint="Daily rates from the well test."
+                hint={irForm.Well !== (ticket.Well || '')
+                  ? 'The well changed, so the previous well test was cleared. Enter the daily rates for this well.'
+                  : 'Daily rates from the well test.'}
                 onChange={patch => setIrForm(f => ({
                   ...f,
                   ...(patch.oil !== undefined ? { Well_Test_Oil_Rate: patch.oil } : {}),
