@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { ArrowLeft, ChevronDown, Camera, X, Trash2 } from 'lucide-react'
 import Accordion from '@/components/ui/Accordion'
 import LocationDropdowns from '@/components/forms/LocationDropdowns'
+import WellTestFields from '@/components/forms/WellTestFields'
 import FilterSelect from '@/components/ui/FilterSelect'
 import { useAuth } from '@/components/AuthProvider'
 import { formatDate, formatDateShort, DEPARTMENTS, COMPRESSOR_STATION_ASSET, locationTypesForAsset, WORK_ORDER_DECISIONS, FINAL_STATUSES, PRIORITY_OPTIONS, utcToLocalInput, localInputToUtc, diffEqual, newRequestId } from '@/lib/utils'
@@ -16,6 +17,7 @@ import { isPhotoRef, deletePhoto, refToId } from '@/lib/offline-photos'
 import { useOutbox } from '@/lib/use-outbox'
 import { buildOptimisticView } from '@/lib/optimistic-ticket'
 import PhotoImg from '@/components/ui/PhotoImg'
+import { hasWellTest, isValidRate, rateToInput, wellTestRows } from '@/lib/well-test'
 import type { LocationType } from '@/types'
 
 type Tab = 'Summary' | 'Initial Report' | 'Dispatch' | 'Repairs / Closeout'
@@ -138,6 +140,10 @@ export default function MaintenanceTicketPage() {
       assigned_foreman: t.assigned_foreman || '',
       Self_Dispatch: !!t.Self_Dispatch_Assignee,
       Estimate_Cost: t.Estimate_Cost != null ? String(t.Estimate_Cost) : '',
+      Well_Test_Oil_Rate: rateToInput(t.Well_Test_Oil_Rate),
+      Well_Test_Gas_Rate: rateToInput(t.Well_Test_Gas_Rate),
+      Well_Test_Water_Rate: rateToInput(t.Well_Test_Water_Rate),
+      Well_Test_Date: t.Well_Test_Date || '',
     })
 
     const d = (td.dispatch || [])[0] || {}
@@ -429,6 +435,17 @@ export default function MaintenanceTicketPage() {
       const loadedTs = ((data?.ticket as Record<string, unknown> | undefined)?.updated_at as string | undefined) || null
       const loaded = (data?.ticket || {}) as Record<string, unknown>
 
+      // Well test rides only on well tickets. Rates are optional here (tickets
+      // filed before the section existed have none) but must be real numbers.
+      const isWellTicket = irForm.Location_Type === 'Well'
+      const rateKeys = ['Well_Test_Oil_Rate', 'Well_Test_Gas_Rate', 'Well_Test_Water_Rate'] as const
+      if (isWellTicket && rateKeys.some(k => irForm[k] !== '' && !isValidRate(String(irForm[k] ?? '')))) {
+        toast.error('Well Test rates must be numbers.', { duration: 5000 })
+        return
+      }
+      const wellTestRate = (k: typeof rateKeys[number]) =>
+        isWellTicket && irForm[k] ? parseFloat(irForm[k] as string) : null
+
       // Proposed values for every Initial-Report field. We compare each to
       // the loaded snapshot and only PATCH the ones that actually changed —
       // so a stale offline edit can't overwrite unrelated columns somebody
@@ -450,11 +467,19 @@ export default function MaintenanceTicketPage() {
         assigned_foreman: irForm.assigned_foreman,
         Estimate_Cost: irForm.Estimate_Cost ? parseFloat(irForm.Estimate_Cost as string) : null,
         Issue_Photos: irPhotos,
+        Well_Test_Oil_Rate: wellTestRate('Well_Test_Oil_Rate'),
+        Well_Test_Gas_Rate: wellTestRate('Well_Test_Gas_Rate'),
+        Well_Test_Water_Rate: wellTestRate('Well_Test_Water_Rate'),
+        Well_Test_Date: isWellTicket && irForm.Well_Test_Date ? irForm.Well_Test_Date : null,
       }
 
       const diff: Record<string, unknown> = {}
       for (const [k, v] of Object.entries(proposed)) {
         if (!diffEqual(loaded[k], v)) diff[k] = v
+      }
+      // Any hand edit to the well test means it no longer matches Snowflake.
+      if ([...rateKeys, 'Well_Test_Date'].some(k => k in diff)) {
+        diff.Well_Test_Source = rateKeys.some(k => proposed[k] !== null) ? 'manual' : null
       }
 
       if (Object.keys(diff).length === 0) {
@@ -861,6 +886,19 @@ export default function MaintenanceTicketPage() {
               </div>
             </Accordion>
 
+            {(ticket.Location_Type === 'Well' || hasWellTest(ticket)) && (
+              <Accordion title="Well Test" forceOpen={expandAll}>
+                <div>
+                  {wellTestRows(ticket).map(([label, value]) => (
+                    <div key={label} className="detail-row">
+                      <span className="detail-label">{label}</span>
+                      <span className="detail-value">{value}</span>
+                    </div>
+                  ))}
+                </div>
+              </Accordion>
+            )}
+
             <Accordion title="Issue Details" forceOpen={expandAll}>
               <div>
                 {[
@@ -1048,6 +1086,27 @@ export default function MaintenanceTicketPage() {
                 />
               </div>
             </div>
+
+            {/* Well Test — wells only */}
+            {irForm.Location_Type === 'Well' && (
+              <WellTestFields
+                values={{
+                  oil: (irForm.Well_Test_Oil_Rate as string) || '',
+                  gas: (irForm.Well_Test_Gas_Rate as string) || '',
+                  water: (irForm.Well_Test_Water_Rate as string) || '',
+                  date: (irForm.Well_Test_Date as string) || '',
+                }}
+                disabled={isReadOnly}
+                hint="Daily rates from the well test."
+                onChange={patch => setIrForm(f => ({
+                  ...f,
+                  ...(patch.oil !== undefined ? { Well_Test_Oil_Rate: patch.oil } : {}),
+                  ...(patch.gas !== undefined ? { Well_Test_Gas_Rate: patch.gas } : {}),
+                  ...(patch.water !== undefined ? { Well_Test_Water_Rate: patch.water } : {}),
+                  ...(patch.date !== undefined ? { Well_Test_Date: patch.date } : {}),
+                }))}
+              />
+            )}
 
             {/* Issue Details */}
             <div>

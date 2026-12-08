@@ -23,6 +23,10 @@ const sampleTicket = {
   Created_by_Name: 'Alejandro Benavides',
   assigned_foreman: undefined,
   Estimate_Cost: 2500,
+  Well_Test_Oil_Rate: 42.5,
+  Well_Test_Gas_Rate: 118,
+  Well_Test_Water_Rate: 96.25,
+  Well_Test_Date: '2026-12-01',
 }
 
 export async function GET(req: NextRequest) {

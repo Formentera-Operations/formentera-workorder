@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { ArrowLeft, ChevronDown, Camera, X, AlertTriangle } from 'lucide-react'
 import LocationDropdowns from '@/components/forms/LocationDropdowns'
+import WellTestFields from '@/components/forms/WellTestFields'
 import FilterSelect from '@/components/ui/FilterSelect'
 import { DEPARTMENTS, locationTypesForAsset, newRequestId } from '@/lib/utils'
 import { useAuth } from '@/components/AuthProvider'
@@ -13,6 +14,7 @@ import { warmFormCaches } from '@/lib/warm-form-caches'
 import { uploadPhoto } from '@/lib/upload-photo'
 import PhotoImg from '@/components/ui/PhotoImg'
 import TicketSummaryPreview from '@/components/ui/TicketSummaryPreview'
+import { EMPTY_WELL_TEST, formatDateOnly, isValidRate, rateToInput, type WellTestLookup, type WellTestValues } from '@/lib/well-test'
 import type { LocationType } from '@/types'
 
 export default function MaintenanceFormPage() {
@@ -62,6 +64,65 @@ export default function MaintenanceFormPage() {
     Self_Dispatch: false,
     Estimate_Cost: '',
   })
+
+  // Well Test — only for tickets on a well. Pre-filled from the well's latest
+  // test in Snowflake; the user can correct it or type it in when there is none.
+  const [wellTest, setWellTest] = useState<WellTestValues>(EMPTY_WELL_TEST)
+  const [wellTestStatus, setWellTestStatus] = useState<'idle' | 'loading' | 'found' | 'none' | 'error'>('idle')
+  // What the lookup returned, kept so submit can tell "unchanged from
+  // Snowflake" apart from "typed or corrected by the user".
+  const [wellTestPrefill, setWellTestPrefill] = useState<WellTestValues | null>(null)
+  const wellTestWell = useRef('')       // the well the current values belong to
+  const wellTestTouched = useRef(false) // user typed before the lookup landed
+
+  const isWellTicket = form.Location_Type === 'Well'
+  const wellTestComplete = isValidRate(wellTest.oil) && isValidRate(wellTest.gas) && isValidRate(wellTest.water)
+  const wellTestMissing = isWellTicket && !wellTestComplete
+
+  useEffect(() => {
+    const well = form.Location_Type === 'Well' ? form.Well : ''
+    const unitId = well ? form.Well_UNITID : ''
+    const wellChanged = well !== wellTestWell.current
+    if (wellChanged) {
+      // The numbers belonged to the previous well — never carry them over.
+      wellTestWell.current = well
+      wellTestTouched.current = false
+      setWellTest(EMPTY_WELL_TEST)
+      setWellTestPrefill(null)
+    }
+    if (!well) { setWellTestStatus('idle'); return }
+    if (!unitId) { setWellTestStatus(s => (s === 'found' ? s : 'none')); return }
+
+    let cancelled = false
+    setWellTestStatus('loading')
+    cachedFetch<WellTestLookup>(
+      `/api/wells/${encodeURIComponent(unitId)}/well-test`,
+      { cacheKey: `well-test:${unitId}` },
+    )
+      .then(({ data }) => {
+        if (cancelled) return
+        if (!data?.found) { setWellTestStatus('none'); return }
+        const prefill: WellTestValues = {
+          oil: rateToInput(data.oil),
+          gas: rateToInput(data.gas),
+          water: rateToInput(data.water),
+          date: data.testDate || '',
+        }
+        setWellTestPrefill(prefill)
+        setWellTestStatus('found')
+        if (!wellTestTouched.current) setWellTest(prefill)
+      })
+      .catch(() => { if (!cancelled) setWellTestStatus('error') })
+    return () => { cancelled = true }
+  }, [form.Location_Type, form.Well, form.Well_UNITID])
+
+  const wellTestHint =
+    !form.Well ? 'Select a well first.'
+    : wellTestStatus === 'loading' ? 'Looking up the latest well test…'
+    : wellTestStatus === 'found' && wellTestPrefill
+      ? `Filled in from the latest well test on file (${formatDateOnly(wellTestPrefill.date)}). Correct the numbers if they are off.`
+    : wellTestStatus === 'error' ? 'Could not look up the latest well test. Enter the daily rates.'
+    : 'No well test on file for this well. Enter the daily rates.'
 
   useEffect(() => {
     const params = new URLSearchParams()
@@ -217,6 +278,19 @@ export default function MaintenanceFormPage() {
       Created_by_Name: userName,
       Self_Dispatch_Assignee: form.Self_Dispatch ? userName : null,
       Estimate_Cost: form.Estimate_Cost ? parseFloat(form.Estimate_Cost) : null,
+      // Well test travels only with well tickets. Source is 'snowflake' only
+      // when the user left every pre-filled value exactly as it came.
+      Well_Test_Oil_Rate: isWellTicket ? parseFloat(wellTest.oil) : null,
+      Well_Test_Gas_Rate: isWellTicket ? parseFloat(wellTest.gas) : null,
+      Well_Test_Water_Rate: isWellTicket ? parseFloat(wellTest.water) : null,
+      Well_Test_Date: isWellTicket && wellTest.date ? wellTest.date : null,
+      Well_Test_Source: !isWellTicket ? null
+        : wellTestPrefill
+          && wellTestPrefill.oil === wellTest.oil
+          && wellTestPrefill.gas === wellTest.gas
+          && wellTestPrefill.water === wellTest.water
+          && wellTestPrefill.date === wellTest.date
+          ? 'snowflake' : 'manual',
       // Server-side idempotency key — stable for this submit attempt and
       // any retries (offline replay, network blips). The server returns
       // the existing row instead of inserting again if it sees this id.
@@ -275,10 +349,13 @@ export default function MaintenanceFormPage() {
       !form.Equipment_Type ||
       !form.Equipment ||
       !form.Issue_Description ||
+      wellTestMissing ||
       (form.Self_Dispatch && !form.Estimate_Cost) ||
       (form.Estimate_Cost && isNaN(Number(form.Estimate_Cost)))
     ) {
       alert('Please fill in all required fields.')
+      // Release the lock, or Submit stays dead after the user fixes the form.
+      submitLock.current = false
       return
     }
 
@@ -413,6 +490,22 @@ export default function MaintenanceFormPage() {
             />
           </div>
         </div>
+
+        {/* Well Test section — wells only */}
+        {isWellTicket && (
+          <div className="pt-2">
+            <WellTestFields
+              values={wellTest}
+              required
+              disabled={!form.Well}
+              hint={wellTestHint}
+              onChange={patch => {
+                wellTestTouched.current = true
+                setWellTest(v => ({ ...v, ...patch }))
+              }}
+            />
+          </div>
+        )}
 
         {/* Duplicate ticket warning */}
         {duplicates.length > 0 && !duplicateBannerDismissed && (
@@ -620,7 +713,7 @@ export default function MaintenanceFormPage() {
         <button
           className="btn-submit"
           onClick={handleSubmit}
-          disabled={submitting || uploadingPhotos || !form.Department || !form.Location_Type || !form.Asset || !(form.Well || form.Facility) || !form.Equipment_Type || !form.Equipment || !form.Issue_Description || (form.Self_Dispatch && !form.Estimate_Cost)}
+          disabled={submitting || uploadingPhotos || !form.Department || !form.Location_Type || !form.Asset || !(form.Well || form.Facility) || !form.Equipment_Type || !form.Equipment || !form.Issue_Description || wellTestMissing || (form.Self_Dispatch && !form.Estimate_Cost)}
         >
           {submitting ? 'Submitting…' : 'Submit'}
         </button>

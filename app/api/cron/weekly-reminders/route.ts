@@ -67,6 +67,10 @@ type TicketRow = {
   Issue_Description: string | null
   Created_by_Name: string | null
   assigned_foreman: string | null
+  Well_Test_Oil_Rate: number | null
+  Well_Test_Gas_Rate: number | null
+  Well_Test_Water_Rate: number | null
+  Well_Test_Date: string | null
 }
 
 export async function GET(req: NextRequest) {
@@ -126,8 +130,12 @@ export async function GET(req: NextRequest) {
 
   const db = supabaseAdmin()
 
-  const ticketsQuery = db.from('workorder_ticket_list')
-    .select('id, Ticket_Status, Issue_Date, Location_Type, Asset, Field, Well, Facility, Equipment, Issue_Description, Created_by_Name, assigned_foreman')
+  // Reads the ticket table directly rather than the workorder_ticket_list
+  // view: every column here lives on the table (the view is one row per
+  // ticket and only adds activity timestamps), and the view does not expose
+  // the well test columns.
+  const ticketsQuery = db.from('Maintenance_Form_Submission')
+    .select('id, Ticket_Status, Issue_Date, Location_Type, Asset, Field, Well, Facility, Equipment, Issue_Description, Created_by_Name, assigned_foreman, Well_Test_Oil_Rate, Well_Test_Gas_Rate, Well_Test_Water_Rate, Well_Test_Date')
     .in('Ticket_Status', ['Open', 'In Progress'])
     .gte('Issue_Date', startDate)
     .lte('Issue_Date', endDate + 'T23:59:59')
@@ -175,6 +183,10 @@ export async function GET(req: NextRequest) {
       Issue_Description: t.Issue_Description || undefined,
       Created_by_Name: t.Created_by_Name || undefined,
       assigned_foreman: t.assigned_foreman || undefined,
+      Well_Test_Oil_Rate: t.Well_Test_Oil_Rate,
+      Well_Test_Gas_Rate: t.Well_Test_Gas_Rate,
+      Well_Test_Water_Rate: t.Well_Test_Water_Rate,
+      Well_Test_Date: t.Well_Test_Date,
     })), { startDate, endDate })
 
     const recipient = isTestMode ? testTo : f.work_email

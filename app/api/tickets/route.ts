@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase'
 import { sendMail } from '@/lib/mailer'
 import { newTicketEmail, newTicketDispatchEmail, selfDispatchEmail } from '@/lib/email-templates'
+import { wellTestColumns } from '@/lib/well-test'
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
@@ -182,6 +183,10 @@ export async function POST(req: NextRequest) {
         Self_Dispatch_Assignee: body.Self_Dispatch_Assignee || null,
         assigned_foreman: body.assigned_foreman || null,
         Estimate_Cost: body.Estimate_Cost != null ? body.Estimate_Cost : null,
+        // Sanitised, never required here: phones still running a cached older
+        // copy of the app (and tickets queued offline before this shipped)
+        // submit without a well test and must not be rejected.
+        ...wellTestColumns(body),
         client_request_id: typeof body.client_request_id === 'string' ? body.client_request_id : null,
       }])
       .select()

@@ -40,6 +40,12 @@ export interface MaintenanceFormSubmission {
   Self_Dispatch_Assignee?: string
   Estimate_Cost?: number
   assigned_foreman?: string
+  // Well test snapshot — well tickets only. Daily rates (bbl/d, mcf/d, bbl/d).
+  Well_Test_Oil_Rate?: number | null
+  Well_Test_Gas_Rate?: number | null
+  Well_Test_Water_Rate?: number | null
+  Well_Test_Date?: string | null
+  Well_Test_Source?: 'snowflake' | 'manual' | null
 }
 
 export interface Dispatch {

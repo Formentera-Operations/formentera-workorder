@@ -1,3 +1,5 @@
+import { hasWellTest, wellTestRows } from './well-test'
+
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://formentera-workorder.vercel.app'
 
 type RepairRow = {
@@ -43,6 +45,10 @@ type TicketRow = {
   Asset?: string
   assigned_foreman?: string
   Estimate_Cost?: number | null
+  Well_Test_Oil_Rate?: number | null
+  Well_Test_Gas_Rate?: number | null
+  Well_Test_Water_Rate?: number | null
+  Well_Test_Date?: string | null
 }
 
 type DispatchExtras = {
@@ -114,6 +120,11 @@ function buildEmailParts(r: TicketRow) {
 
   const locHtml      = section('Maintenance Details', locLines)
   const eqpHtml      = section('Equipment Details', [`Equipment Type: ${equipmentType}`, `Equipment: ${equipment}`])
+  // Only tickets that carry a well test get the section — facility tickets and
+  // tickets filed before the Well Test section existed have nothing to show.
+  const wellTestHtml = hasWellTest(r)
+    ? section('Well Test', wellTestRows(r).map(([label, value]) => `${label}: ${value}`))
+    : ''
   const issueHtml    = section('Issue Details', [`Department: ${department}`, `Issue Description: ${issueDesc}`, `Troubleshooting Conducted: ${troubleshoot}`])
 
   const photosHtml = photoUrls.length
@@ -122,7 +133,7 @@ function buildEmailParts(r: TicketRow) {
       ).join('')}</div>`
     : ''
 
-  const sectionsHtml = locHtml + eqpHtml + issueHtml + photosHtml
+  const sectionsHtml = locHtml + eqpHtml + wellTestHtml + issueHtml + photosHtml
 
   return { id, wfValue, deeplinkHtml, sectionsHtml }
 }
@@ -312,6 +323,10 @@ type ReminderTicket = {
   Issue_Description?: string
   Created_by_Name?: string
   assigned_foreman?: string
+  Well_Test_Oil_Rate?: number | null
+  Well_Test_Gas_Rate?: number | null
+  Well_Test_Water_Rate?: number | null
+  Well_Test_Date?: string | null
 }
 
 export function weeklyReminderEmail(
@@ -392,7 +407,12 @@ export function weeklyReminderEmail(
     // for Outlook, which ignores white-space:nowrap on inner spans inside table
     // cells and would otherwise break "In Progress 🟣" across two lines.
     const statusBadge = `<span style="font-size:12px;color:#4B5563;font-weight:500;">${clean(t.Ticket_Status).replace(/\s/g, '&nbsp;')}&nbsp;${emoji}</span>`
-    return `<tr>${cell(link)}${nowrapCell(statusBadge)}${cell(clean(t.Asset))}${nowrapCell(locType)}${cell(wfName)}${cell(clean(t.Equipment))}${cell(clean(t.Created_by_Name))}${cell(clean(t.assigned_foreman))}${cell(clean(t.Issue_Description))}</tr>`
+    // One line per reading so the column stays narrow; "—" for facility
+    // tickets and tickets filed before the Well Test section existed.
+    const wellTest = hasWellTest(t)
+      ? wellTestRows(t).map(([label, value]) => `${label}: ${value}`).join('<br>')
+      : '—'
+    return `<tr>${cell(link)}${nowrapCell(statusBadge)}${cell(clean(t.Asset))}${nowrapCell(locType)}${cell(wfName)}${cell(clean(t.Equipment))}${nowrapCell(wellTest)}${cell(clean(t.Created_by_Name))}${cell(clean(t.assigned_foreman))}${cell(clean(t.Issue_Description))}</tr>`
   }).join('')
 
   const ticketCount = tickets.length
@@ -411,6 +431,7 @@ export function weeklyReminderEmail(
           <th style="padding:8px 10px;text-align:left;">Location Type</th>
           <th style="padding:8px 10px;text-align:left;">Well / Facility</th>
           <th style="padding:8px 10px;text-align:left;">Equipment</th>
+          <th style="padding:8px 10px;text-align:left;">Well Test</th>
           <th style="padding:8px 10px;text-align:left;">Created By</th>
           <th style="padding:8px 10px;text-align:left;">Assigned Foreman</th>
           <th style="padding:8px 10px;text-align:left;">Issue</th>
