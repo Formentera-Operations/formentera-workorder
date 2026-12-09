@@ -80,12 +80,15 @@ export async function GET(req: NextRequest) {
         return [
           r.ticket_id, escape(r.asset), escape(r.field), escape(stripEmoji(r.department)),
           escape(r.work_order_type), escape(r.location_type), escape(r.well),
-          escape(r.facility), escape(r.equipment_type), escape(r.equipment_name), escape(r.issue_description),
+          escape(r.facility),
+          r.well_test_oil_rate ?? '', r.well_test_gas_rate ?? '', r.well_test_water_rate ?? '',
+          r.well_test_date ?? '', escape(r.well_production_status),
+          escape(r.equipment_type), escape(r.equipment_name), escape(r.issue_description),
           escape(r.ticket_status), r.issue_date, r.repair_date_closed,
           r.Estimate_Cost, r.repair_cost, savings,
         ].join(',')
       })
-      const header = 'Ticket ID,Asset,Field,Department,Work Order Type,Location Type,Well,Facility,Equipment Type,Equipment,Description,Status,Submitted,Closed,Est. Cost,Repair Cost,Savings'
+      const header = 'Ticket ID,Asset,Field,Department,Work Order Type,Location Type,Well,Facility,Oil (bbl/d),Gas (mcf/d),Water (bbl/d),Well Test Date,Well Production Status,Equipment Type,Equipment,Description,Status,Submitted,Closed,Est. Cost,Repair Cost,Savings'
       const csv = '﻿' + [header, ...csvRows].join('\n')
       const filename = `tickets-${new Date().toISOString().slice(0, 10)}.csv`
       return new Response(csv, {
@@ -134,6 +137,11 @@ export async function GET(req: NextRequest) {
         { header: 'Location Type', key: 'location_type', width: 14 },
         { header: 'Well', key: 'well', width: 22 },
         { header: 'Facility', key: 'facility', width: 22 },
+        { header: 'Oil (bbl/d)', key: 'well_test_oil_rate', width: 12, style: { numFmt: '#,##0.00' } },
+        { header: 'Gas (mcf/d)', key: 'well_test_gas_rate', width: 12, style: { numFmt: '#,##0.00' } },
+        { header: 'Water (bbl/d)', key: 'well_test_water_rate', width: 13, style: { numFmt: '#,##0.00' } },
+        { header: 'Well Test Date', key: 'well_test_date', width: 14, style: { numFmt: 'yyyy-mm-dd' } },
+        { header: 'Well Production Status', key: 'well_production_status', width: 22 },
         { header: 'Equipment Type', key: 'equipment_type', width: 20 },
         { header: 'Equipment', key: 'equipment_name', width: 22 },
         { header: 'Description', key: 'issue_description', width: 50 },
@@ -152,6 +160,10 @@ export async function GET(req: NextRequest) {
       ws.views = [{ state: 'frozen', ySplit: 1 }]
       ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: ws.columns.length } }
 
+      // Blank (not 0) when a ticket has no well test, so Excel averages stay honest.
+      const rate = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v))
+      // A date-only value: build it at UTC midnight so Excel shows the same day.
+      const dateOnly = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? new Date(v.slice(0, 10) + 'T00:00:00Z') : null)
       for (const r of exportRows) {
         const est = typeof r.Estimate_Cost === 'number' ? r.Estimate_Cost : (r.Estimate_Cost ? Number(r.Estimate_Cost) : null)
         const rep = typeof r.repair_cost === 'number' ? r.repair_cost : (r.repair_cost ? Number(r.repair_cost) : null)
@@ -165,6 +177,11 @@ export async function GET(req: NextRequest) {
           location_type: r.location_type ?? '',
           well: r.well ?? '',
           facility: r.facility ?? '',
+          well_test_oil_rate: rate(r.well_test_oil_rate),
+          well_test_gas_rate: rate(r.well_test_gas_rate),
+          well_test_water_rate: rate(r.well_test_water_rate),
+          well_test_date: dateOnly(r.well_test_date),
+          well_production_status: r.well_production_status ?? '',
           equipment_type: r.equipment_type ?? '',
           equipment_name: r.equipment_name ?? '',
           issue_description: r.issue_description ?? '',

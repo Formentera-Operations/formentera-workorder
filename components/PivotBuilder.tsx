@@ -9,7 +9,10 @@ import {
   BarChart3, BarChartHorizontal, LineChart as LineIcon, Layers,
 } from 'lucide-react'
 
-type ValueKey = 'count' | 'repair_cost' | 'estimate_cost' | 'savings'
+type ValueKey = 'count' | 'repair_cost' | 'estimate_cost' | 'savings' | 'oil_rate' | 'gas_rate' | 'water_rate'
+
+// Measures shown with a $ sign. Ticket Count and the well test rates are plain numbers.
+const CURRENCY_VALUES: ReadonlySet<ValueKey> = new Set<ValueKey>(['repair_cost', 'estimate_cost', 'savings'])
 
 const DIM_OPTIONS: { key: string; label: string }[] = [
   { key: 'equipment',       label: 'Equipment' },
@@ -21,6 +24,7 @@ const DIM_OPTIONS: { key: string; label: string }[] = [
   { key: 'facility',        label: 'Facility' },
   { key: 'field',           label: 'Field' },
   { key: 'asset',           label: 'Asset' },
+  { key: 'well_production_status', label: 'Well Production Status' },
   { key: 'job_category',    label: 'Job Category' },
   { key: 'priority',        label: 'Priority' },
   { key: 'work_order_type', label: 'Work Order Type' },
@@ -44,6 +48,9 @@ const VALUE_OPTIONS: { key: ValueKey; label: string }[] = [
   { key: 'estimate_cost', label: 'Estimate Cost' },
   { key: 'repair_cost',   label: 'Repair Cost' },
   { key: 'savings',       label: 'Savings' },
+  { key: 'oil_rate',      label: 'Oil (bbl/d)' },
+  { key: 'gas_rate',      label: 'Gas (mcf/d)' },
+  { key: 'water_rate',    label: 'Water (bbl/d)' },
 ]
 const VALUE_LABEL: Record<ValueKey, string> = Object.fromEntries(
   VALUE_OPTIONS.map(v => [v.key, v.label])
@@ -536,7 +543,7 @@ export default function PivotBuilder({ userAssets }: { userAssets: string[] }) {
   const isCurrencySeries = useMemo(() => {
     const map: Record<string, boolean> = {}
     if (!result) return map
-    for (const s of result.series) map[s.key] = s.valueKey !== 'count'
+    for (const s of result.series) map[s.key] = CURRENCY_VALUES.has(s.valueKey)
     return map
   }, [result])
 
@@ -598,7 +605,7 @@ export default function PivotBuilder({ userAssets }: { userAssets: string[] }) {
   }, [result])
   const showChartHierarchy = (result?.rows.length ?? 0) > 1
   const allCurrency = useMemo(
-    () => valueKeys.length > 0 && valueKeys.every(v => v !== 'count'),
+    () => valueKeys.length > 0 && valueKeys.every(v => CURRENCY_VALUES.has(v)),
     [valueKeys]
   )
   const yAxisFormatter = (v: number) => fmt(v, allCurrency)
