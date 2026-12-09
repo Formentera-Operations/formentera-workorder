@@ -14,6 +14,7 @@ export const PIVOT_DIM_MAP: Record<string, string> = {
   status: 'ticket_status',
   asset: 'asset',
   field: 'field',
+  well_production_status: 'well_production_status',
   description: 'issue_description',
   ticket_id: 'ticket_id',
   // ── Submitted Date hierarchy (all derived from issue_date) ──
@@ -52,7 +53,7 @@ export const PIVOT_DIM_TRANSFORMS: Partial<Record<string, (raw: unknown) => stri
   },
 }
 
-export const PIVOT_VALUES = ['count', 'estimate_cost', 'repair_cost', 'savings'] as const
+export const PIVOT_VALUES = ['count', 'estimate_cost', 'repair_cost', 'savings', 'oil_rate', 'gas_rate', 'water_rate'] as const
 export type PivotValue = (typeof PIVOT_VALUES)[number]
 
 const VALUE_LABELS: Record<PivotValue, string> = {
@@ -60,6 +61,9 @@ const VALUE_LABELS: Record<PivotValue, string> = {
   estimate_cost: 'Estimate Cost',
   repair_cost: 'Repair Cost',
   savings: 'Savings',
+  oil_rate: 'Oil (bbl/d)',
+  gas_rate: 'Gas (mcf/d)',
+  water_rate: 'Water (bbl/d)',
 }
 
 // Columns that must be SELECTed to compute each measure. Savings is
@@ -69,6 +73,30 @@ const VALUE_COLS_NEEDED: Record<PivotValue, string[]> = {
   estimate_cost: ['Estimate_Cost'],
   repair_cost: ['repair_cost'],
   savings: ['Estimate_Cost', 'repair_cost'],
+  oil_rate: ['well_test_oil_rate'],
+  gas_rate: ['well_test_gas_rate'],
+  water_rate: ['well_test_water_rate'],
+}
+
+// Well test daily rates: the measure is the SUM of the rate recorded on each
+// ticket in the group (tickets without a well test add nothing). Two tickets on
+// the same well each carry that well's rate, so the well counts twice.
+const RATE_VALUE_COL: Partial<Record<PivotValue, string>> = {
+  oil_rate: 'well_test_oil_rate',
+  gas_rate: 'well_test_gas_rate',
+  water_rate: 'well_test_water_rate',
+}
+
+// PostgREST can hand a `numeric` back as a number or a string.
+function toNum(v: unknown): number {
+  const n = typeof v === 'number' ? v : (typeof v === 'string' && v !== '' ? Number(v) : 0)
+  return Number.isFinite(n) ? n : 0
+}
+
+// Costs and counts are shown as whole numbers; rates keep the two decimals the
+// well test stores.
+function roundValue(key: PivotValue, n: number): number {
+  return RATE_VALUE_COL[key] ? Math.round(n * 100) / 100 : Math.round(n)
 }
 
 export interface PivotFilter {
@@ -277,6 +305,8 @@ export async function runPivot(input: PivotInput): Promise<PivotResult | { error
         v = est - rep
       } else if (vk === 'estimate_cost') {
         v = (r['Estimate_Cost'] as number) || 0
+      } else if (RATE_VALUE_COL[vk]) {
+        v = toNum(r[RATE_VALUE_COL[vk] as string])
       } else {
         v = (r['repair_cost'] as number) || 0
       }
@@ -348,7 +378,7 @@ export async function runPivot(input: PivotInput): Promise<PivotResult | { error
     if (!colCol) {
       const cell = inner.get(SINGLE_COL) || {}
       for (const v of values) {
-        rowOut[v.label] = Math.round(cell[v.key] || 0)
+        rowOut[v.label] = roundValue(v.key, cell[v.key] || 0)
       }
     } else {
       // sum over topCols and Other bucket
@@ -369,7 +399,7 @@ export async function runPivot(input: PivotInput): Promise<PivotResult | { error
           let s = 0
           for (const cc of contributors) s += cc[v.key] || 0
           const seriesKey = values.length === 1 ? cgLabel : `${cgLabel} · ${v.label}`
-          rowOut[seriesKey] = Math.round(s)
+          rowOut[seriesKey] = roundValue(v.key, s)
         }
       }
     }

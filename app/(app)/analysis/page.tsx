@@ -5,6 +5,7 @@ import { useAuth } from '@/components/AuthProvider'
 import FilterSelect from '@/components/ui/FilterSelect'
 import PivotBuilder from '@/components/PivotBuilder'
 import EquipmentCosts from '@/components/EquipmentCosts'
+import { formatDateOnly, formatRate } from '@/lib/well-test'
 import {
   FILTER_DIMS, type FilterDim, type FacetRow, type Selections,
   appendSelectionParams, facetAvailability, toggleValue, withSelected,
@@ -176,6 +177,11 @@ interface TableRow {
   repair_date_closed: string | null
   Estimate_Cost: number | null
   repair_cost: number | null
+  well_test_oil_rate?: number | null
+  well_test_gas_rate?: number | null
+  well_test_water_rate?: number | null
+  well_test_date?: string | null
+  well_production_status?: string | null
 }
 
 const TABS = [
@@ -1423,6 +1429,11 @@ export default function AnalysisPage() {
                       <th className="text-left px-3 py-2.5 font-medium text-gray-500 whitespace-nowrap">Dept</th>
                       <th className="text-left px-3 py-2.5 font-medium text-gray-500 whitespace-nowrap">Work Order Type</th>
                       <th className="text-left px-3 py-2.5 font-medium text-gray-500 whitespace-nowrap">Location</th>
+                      <th className="text-right px-3 py-2.5 font-medium text-gray-500 whitespace-nowrap">Oil (bbl/d)</th>
+                      <th className="text-right px-3 py-2.5 font-medium text-gray-500 whitespace-nowrap">Gas (mcf/d)</th>
+                      <th className="text-right px-3 py-2.5 font-medium text-gray-500 whitespace-nowrap">Water (bbl/d)</th>
+                      <th className="text-left px-3 py-2.5 font-medium text-gray-500 whitespace-nowrap">Well Test Date</th>
+                      <th className="text-left px-3 py-2.5 font-medium text-gray-500 whitespace-nowrap">Well Production Status</th>
                       <th className="text-left px-3 py-2.5 font-medium text-gray-500 whitespace-nowrap">Equipment Type</th>
                       <th className="text-left px-3 py-2.5 font-medium text-gray-500 whitespace-nowrap">Equipment</th>
                       <th className="text-left px-3 py-2.5 font-medium text-gray-500 whitespace-nowrap">Description</th>
@@ -1452,6 +1463,11 @@ export default function AnalysisPage() {
                           <td className="px-3 py-2.5 text-gray-600 whitespace-nowrap">{r.department || '—'}</td>
                           <td className="px-3 py-2.5 text-gray-600 whitespace-nowrap">{r.work_order_type || '—'}</td>
                           <td className="px-3 py-2.5 text-gray-600 whitespace-nowrap">{location}</td>
+                          <td className="px-3 py-2.5 text-right text-gray-700 whitespace-nowrap">{formatRate(r.well_test_oil_rate)}</td>
+                          <td className="px-3 py-2.5 text-right text-gray-700 whitespace-nowrap">{formatRate(r.well_test_gas_rate)}</td>
+                          <td className="px-3 py-2.5 text-right text-gray-700 whitespace-nowrap">{formatRate(r.well_test_water_rate)}</td>
+                          <td className="px-3 py-2.5 text-gray-500 whitespace-nowrap">{formatDateOnly(r.well_test_date)}</td>
+                          <td className="px-3 py-2.5 text-gray-600 whitespace-nowrap">{r.well_production_status || '—'}</td>
                           <td className="px-3 py-2.5 text-gray-600 whitespace-nowrap">{r.equipment_type || '—'}</td>
                           <td className="px-3 py-2.5 text-gray-700 whitespace-nowrap">{r.equipment_name || '—'}</td>
                           <td className="px-3 py-2.5 text-gray-600 max-w-[160px] truncate">{r.issue_description || '—'}</td>

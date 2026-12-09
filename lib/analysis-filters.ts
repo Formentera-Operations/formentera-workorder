@@ -149,7 +149,7 @@ export function withSelected(options: string[], selected: string[]): string[] {
 }
 
 export const TICKET_COLUMNS =
-  'ticket_id, asset, field, department, work_order_type, location_type, well, facility, equipment_type, equipment_name, issue_description, ticket_status, issue_date, repair_date_closed, Estimate_Cost, repair_cost'
+  'ticket_id, asset, field, department, work_order_type, location_type, well, facility, equipment_type, equipment_name, issue_description, ticket_status, issue_date, repair_date_closed, Estimate_Cost, repair_cost, well_test_oil_rate, well_test_gas_rate, well_test_water_rate, well_test_date, well_production_status'
 
 const SEARCH_COLUMNS = ['equipment_name', 'issue_description', 'field', 'well', 'facility', 'department']
 
