@@ -27,6 +27,7 @@ const sampleTicket = {
   Well_Test_Gas_Rate: 118,
   Well_Test_Water_Rate: 96.25,
   Well_Test_Date: '2026-12-01',
+  Well_Production_Status: 'Operable',
 }
 
 export async function GET(req: NextRequest) {

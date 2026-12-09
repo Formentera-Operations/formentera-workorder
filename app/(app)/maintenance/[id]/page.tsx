@@ -144,6 +144,7 @@ export default function MaintenanceTicketPage() {
       Well_Test_Gas_Rate: rateToInput(t.Well_Test_Gas_Rate),
       Well_Test_Water_Rate: rateToInput(t.Well_Test_Water_Rate),
       Well_Test_Date: t.Well_Test_Date || '',
+      Well_Production_Status: t.Well_Production_Status || '',
     })
 
     const d = (td.dispatch || [])[0] || {}
@@ -471,6 +472,7 @@ export default function MaintenanceTicketPage() {
         Well_Test_Gas_Rate: wellTestRate('Well_Test_Gas_Rate'),
         Well_Test_Water_Rate: wellTestRate('Well_Test_Water_Rate'),
         Well_Test_Date: isWellTicket && irForm.Well_Test_Date ? irForm.Well_Test_Date : null,
+        Well_Production_Status: isWellTicket && irForm.Well_Production_Status ? irForm.Well_Production_Status : null,
       }
 
       const diff: Record<string, unknown> = {}
@@ -1062,7 +1064,7 @@ export default function MaintenanceTicketPage() {
                     // A well test belongs to the well it was taken on — never
                     // carry the old well's rates over to a different well.
                     ...(well !== f.Well
-                      ? { Well_Test_Oil_Rate: '', Well_Test_Gas_Rate: '', Well_Test_Water_Rate: '', Well_Test_Date: '' }
+                      ? { Well_Test_Oil_Rate: '', Well_Test_Gas_Rate: '', Well_Test_Water_Rate: '', Well_Test_Date: '', Well_Production_Status: '' }
                       : {}),
                   }))
                 }}
@@ -1077,10 +1079,11 @@ export default function MaintenanceTicketPage() {
                   gas: (irForm.Well_Test_Gas_Rate as string) || '',
                   water: (irForm.Well_Test_Water_Rate as string) || '',
                   date: (irForm.Well_Test_Date as string) || '',
+                  status: (irForm.Well_Production_Status as string) || '',
                 }}
                 disabled={isReadOnly}
                 hint={irForm.Well !== (ticket.Well || '')
-                  ? 'The well changed, so the previous well test was cleared. Enter the daily rates for this well.'
+                  ? 'The well changed, so the previous well test was cleared. Enter the daily rates and production status for this well.'
                   : 'Daily rates from the well test.'}
                 onChange={patch => setIrForm(f => ({
                   ...f,
@@ -1088,6 +1091,7 @@ export default function MaintenanceTicketPage() {
                   ...(patch.gas !== undefined ? { Well_Test_Gas_Rate: patch.gas } : {}),
                   ...(patch.water !== undefined ? { Well_Test_Water_Rate: patch.water } : {}),
                   ...(patch.date !== undefined ? { Well_Test_Date: patch.date } : {}),
+                  ...(patch.status !== undefined ? { Well_Production_Status: patch.status } : {}),
                 }))}
               />
             )}

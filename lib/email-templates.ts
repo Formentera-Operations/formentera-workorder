@@ -49,6 +49,7 @@ type TicketRow = {
   Well_Test_Gas_Rate?: number | null
   Well_Test_Water_Rate?: number | null
   Well_Test_Date?: string | null
+  Well_Production_Status?: string | null
 }
 
 type DispatchExtras = {
@@ -327,6 +328,7 @@ type ReminderTicket = {
   Well_Test_Gas_Rate?: number | null
   Well_Test_Water_Rate?: number | null
   Well_Test_Date?: string | null
+  Well_Production_Status?: string | null
 }
 
 export function weeklyReminderEmail(

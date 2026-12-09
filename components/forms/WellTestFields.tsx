@@ -1,12 +1,14 @@
 'use client'
 import type { ReactNode } from 'react'
-import { isRateInput, type WellTestValues } from '@/lib/well-test'
+import FilterSelect from '@/components/ui/FilterSelect'
+import { isRateInput, WELL_PRODUCTION_STATUSES, type WellTestValues } from '@/lib/well-test'
 
 interface WellTestFieldsProps {
   values: WellTestValues
   onChange: (patch: Partial<WellTestValues>) => void
-  // New-ticket form requires the three rates; the edit form on an existing
-  // ticket does not, because tickets filed before this section existed have none.
+  // New-ticket form requires the three rates and the production status; the
+  // edit form on an existing ticket does not, because tickets filed before
+  // this section existed have none.
   required?: boolean
   disabled?: boolean
   // One line under the heading: lookup status, or what the user should do.
@@ -63,6 +65,18 @@ export default function WellTestFields({ values, onChange, required = false, dis
             onChange={e => onChange({ date: e.target.value })}
           />
         </div>
+
+        <FilterSelect
+          label="Well Production Status"
+          value={values.status}
+          options={[...WELL_PRODUCTION_STATUSES]}
+          placeholder="Select Well Production Status"
+          placeholderValue=""
+          required={required}
+          disabled={disabled}
+          allowClear
+          onChange={v => onChange({ status: v })}
+        />
       </div>
     </div>
   )

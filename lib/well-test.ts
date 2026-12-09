@@ -1,5 +1,5 @@
-// Shared helpers for the Well Test section (oil / gas / water daily rates plus
-// the date of the test). Pure functions only — imported by client pages, API
+// Shared helpers for the Well Test section (oil / gas / water daily rates, the
+// date of the test, and the well's production status). Pure functions only — imported by client pages, API
 // routes and the email templates.
 
 export type WellTestValues = {
@@ -7,9 +7,21 @@ export type WellTestValues = {
   gas: string
   water: string
   date: string
+  // 'Operable' | 'Inoperable', or '' while nothing is picked.
+  status: string
 }
 
-export const EMPTY_WELL_TEST: WellTestValues = { oil: '', gas: '', water: '', date: '' }
+export const EMPTY_WELL_TEST: WellTestValues = { oil: '', gas: '', water: '', date: '', status: '' }
+
+// Choices for the Well Production Status dropdown, in display order. The
+// database CHECK constraint on Well_Production_Status lists the same values.
+export const WELL_PRODUCTION_STATUSES = ['Operable', 'Inoperable'] as const
+export type WellProductionStatus = typeof WELL_PRODUCTION_STATUSES[number]
+
+// Anything that is not one of the two choices becomes null.
+export function parseWellProductionStatus(v: unknown): WellProductionStatus | null {
+  return (WELL_PRODUCTION_STATUSES as readonly unknown[]).includes(v) ? (v as WellProductionStatus) : null
+}
 
 // Response of GET /api/wells/[unitId]/well-test.
 export type WellTestLookup = {
@@ -78,14 +90,17 @@ type WellTestRow = {
   Well_Test_Gas_Rate?: unknown
   Well_Test_Water_Rate?: unknown
   Well_Test_Date?: unknown
+  Well_Production_Status?: unknown
 }
 
+// True when the ticket has anything to show in its Well Test section.
 export function hasWellTest(r: WellTestRow | null | undefined): boolean {
   if (!r) return false
   return (
     parseRate(r.Well_Test_Oil_Rate) !== null ||
     parseRate(r.Well_Test_Gas_Rate) !== null ||
-    parseRate(r.Well_Test_Water_Rate) !== null
+    parseRate(r.Well_Test_Water_Rate) !== null ||
+    parseWellProductionStatus(r.Well_Production_Status) !== null
   )
 }
 
@@ -97,6 +112,7 @@ export function wellTestRows(r: WellTestRow): [string, string][] {
     ['Gas (mcf/d)', formatRate(r.Well_Test_Gas_Rate)],
     ['Water (bbl/d)', formatRate(r.Well_Test_Water_Rate)],
     ['Well Test Date', formatDateOnly(r.Well_Test_Date)],
+    ['Well Production Status', parseWellProductionStatus(r.Well_Production_Status) ?? '—'],
   ]
 }
 
@@ -117,5 +133,6 @@ export function wellTestColumns(body: Record<string, unknown>) {
     Well_Test_Water_Rate: water,
     Well_Test_Date: any ? parseDateOnly(body.Well_Test_Date) : null,
     Well_Test_Source: source,
+    Well_Production_Status: isWell ? parseWellProductionStatus(body.Well_Production_Status) : null,
   }
 }

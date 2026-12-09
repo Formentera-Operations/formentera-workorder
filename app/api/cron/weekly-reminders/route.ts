@@ -71,6 +71,7 @@ type TicketRow = {
   Well_Test_Gas_Rate: number | null
   Well_Test_Water_Rate: number | null
   Well_Test_Date: string | null
+  Well_Production_Status: string | null
 }
 
 export async function GET(req: NextRequest) {
@@ -135,7 +136,7 @@ export async function GET(req: NextRequest) {
   // ticket and only adds activity timestamps), and the view does not expose
   // the well test columns.
   const ticketsQuery = db.from('Maintenance_Form_Submission')
-    .select('id, Ticket_Status, Issue_Date, Location_Type, Asset, Field, Well, Facility, Equipment, Issue_Description, Created_by_Name, assigned_foreman, Well_Test_Oil_Rate, Well_Test_Gas_Rate, Well_Test_Water_Rate, Well_Test_Date')
+    .select('id, Ticket_Status, Issue_Date, Location_Type, Asset, Field, Well, Facility, Equipment, Issue_Description, Created_by_Name, assigned_foreman, Well_Test_Oil_Rate, Well_Test_Gas_Rate, Well_Test_Water_Rate, Well_Test_Date, Well_Production_Status')
     .in('Ticket_Status', ['Open', 'In Progress'])
     .gte('Issue_Date', startDate)
     .lte('Issue_Date', endDate + 'T23:59:59')
@@ -187,6 +188,7 @@ export async function GET(req: NextRequest) {
       Well_Test_Gas_Rate: t.Well_Test_Gas_Rate,
       Well_Test_Water_Rate: t.Well_Test_Water_Rate,
       Well_Test_Date: t.Well_Test_Date,
+      Well_Production_Status: t.Well_Production_Status,
     })), { startDate, endDate })
 
     const recipient = isTestMode ? testTo : f.work_email

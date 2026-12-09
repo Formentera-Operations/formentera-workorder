@@ -73,11 +73,11 @@ export default function MaintenanceFormPage() {
   // Snowflake" apart from "typed or corrected by the user".
   const [wellTestPrefill, setWellTestPrefill] = useState<WellTestValues | null>(null)
   const wellTestWell = useRef('')       // the well the current values belong to
-  const wellTestTouched = useRef(false) // user typed before the lookup landed
+  const wellTestTouched = useRef(false) // user typed a rate or date before the lookup landed
 
   const isWellTicket = form.Location_Type === 'Well'
   const wellTestComplete = isValidRate(wellTest.oil) && isValidRate(wellTest.gas) && isValidRate(wellTest.water)
-  const wellTestMissing = isWellTicket && !wellTestComplete
+  const wellTestMissing = isWellTicket && (!wellTestComplete || !wellTest.status)
 
   useEffect(() => {
     const well = form.Location_Type === 'Well' ? form.Well : ''
@@ -107,10 +107,12 @@ export default function MaintenanceFormPage() {
           gas: rateToInput(data.gas),
           water: rateToInput(data.water),
           date: data.testDate || '',
+          status: '',
         }
         setWellTestPrefill(prefill)
         setWellTestStatus('found')
-        if (!wellTestTouched.current) setWellTest(prefill)
+        // The lookup has no production status — keep whatever the user picked.
+        if (!wellTestTouched.current) setWellTest(v => ({ ...prefill, status: v.status }))
       })
       .catch(() => { if (!cancelled) setWellTestStatus('error') })
     return () => { cancelled = true }
@@ -291,6 +293,7 @@ export default function MaintenanceFormPage() {
           && wellTestPrefill.water === wellTest.water
           && wellTestPrefill.date === wellTest.date
           ? 'snowflake' : 'manual',
+      Well_Production_Status: isWellTicket && wellTest.status ? wellTest.status : null,
       // Server-side idempotency key — stable for this submit attempt and
       // any retries (offline replay, network blips). The server returns
       // the existing row instead of inserting again if it sees this id.
@@ -471,7 +474,8 @@ export default function MaintenanceFormPage() {
               disabled={!form.Well}
               hint={wellTestHint}
               onChange={patch => {
-                wellTestTouched.current = true
+                // Picking the status must not block the rates from pre-filling.
+                if (Object.keys(patch).some(k => k !== 'status')) wellTestTouched.current = true
                 setWellTest(v => ({ ...v, ...patch }))
               }}
             />

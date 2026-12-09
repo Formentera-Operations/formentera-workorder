@@ -46,6 +46,7 @@ export interface MaintenanceFormSubmission {
   Well_Test_Water_Rate?: number | null
   Well_Test_Date?: string | null
   Well_Test_Source?: 'snowflake' | 'manual' | null
+  Well_Production_Status?: 'Operable' | 'Inoperable' | null
 }
 
 export interface Dispatch {
