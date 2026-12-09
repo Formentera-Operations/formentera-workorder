@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase'
-import { PIVOT_DIM_MAP, PIVOT_DIM_TRANSFORMS } from '@/lib/pivot'
+import { PIVOT_DIM_MAP, PIVOT_DIM_TRANSFORMS, PIVOT_NULL_LABEL, pivotInFilterExpr } from '@/lib/pivot'
 
 export const dynamic = 'force-dynamic'
 
@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
         .from('workorder_ticket_summary')
         .select(Array.from(selectCols).join(', '))
       if (userAssets.length > 0) q = q.in('asset', userAssets)
-      for (const f of sqlFilters) q = q.in(f.col, f.values)
+      for (const f of sqlFilters) q = q.or(pivotInFilterExpr(f.col, f.values))
       if (startDate) q = q.gte('issue_date', startDate)
       if (endDate) q = q.lte('issue_date', endDate + 'T23:59:59')
       return q
@@ -82,15 +82,20 @@ export async function POST(req: NextRequest) {
     }
 
     const set = new Set<string>()
+    let hasBlank = false
     for (const row of rawRows) {
       const raw = row[col]
       const v = transform ? transform(raw) : (typeof raw === 'string' ? raw : null)
       if (v && v.length > 0) set.add(v)
+      else hasBlank = true
     }
     // Date-bucket dims are lex-sortable to chronological order — reverse so
     // the most recent value shows up first.
     const values = Array.from(set).sort((a, b) => a.localeCompare(b))
     if (transform) values.reverse()
+    // Offer the bucket the pivot groups blank values under, so those tickets
+    // can be filtered to (or out). Date and ticket-number fields are never blank.
+    if (hasBlank && !transform && !set.has(PIVOT_NULL_LABEL)) values.push(PIVOT_NULL_LABEL)
     return NextResponse.json({ dim, values })
   } catch (err) {
     console.error('pivot values route error:', err)

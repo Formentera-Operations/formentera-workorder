@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '@/lib/supabase'
+import { quoteIn } from '@/lib/analysis-filters'
 
 export const PIVOT_DIM_MAP: Record<string, string> = {
   foreman: 'assigned_foreman',
@@ -51,6 +52,19 @@ export const PIVOT_DIM_TRANSFORMS: Partial<Record<string, (raw: unknown) => stri
     const s = typeof raw === 'string' ? raw : ''
     return s.length >= 10 ? s.slice(0, 10) : null
   },
+}
+
+// Bucket a pivot puts tickets in when the dimension's column is null or blank
+// (e.g. Well Production Status on a facility ticket).
+export const PIVOT_NULL_LABEL = 'Unspecified'
+
+// PostgREST `.or(...)` expression for "this column is one of these values".
+// Picking the Unspecified bucket has to match null / blank columns, which a
+// plain `in` list never does.
+export function pivotInFilterExpr(col: string, values: string[]): string {
+  const parts = [`${col}.in.(${values.map(quoteIn).join(',')})`]
+  if (values.includes(PIVOT_NULL_LABEL)) parts.push(`${col}.is.null`, `${col}.eq.`)
+  return parts.join(',')
 }
 
 export const PIVOT_VALUES = ['count', 'estimate_cost', 'repair_cost', 'savings', 'oil_rate', 'gas_rate', 'water_rate'] as const
@@ -235,7 +249,7 @@ export async function runPivot(input: PivotInput): Promise<PivotResult | { error
     else if (statusList.length > 1) q = q.in('ticket_status', statusList)
     if (wotList.length === 1) q = q.eq('work_order_type', wotList[0])
     else if (wotList.length > 1) q = q.in('work_order_type', wotList)
-    for (const f of sqlInFilters) q = q.in(f.col, f.values)
+    for (const f of sqlInFilters) q = q.or(pivotInFilterExpr(f.col, f.values))
     if (isYmd(input.start_date)) q = q.gte('issue_date', input.start_date)
     if (isYmd(input.end_date)) q = q.lte('issue_date', input.end_date + 'T23:59:59')
     return q
