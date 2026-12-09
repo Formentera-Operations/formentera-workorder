@@ -133,7 +133,7 @@ function buildEmailParts(r: TicketRow) {
       ).join('')}</div>`
     : ''
 
-  const sectionsHtml = locHtml + eqpHtml + wellTestHtml + issueHtml + photosHtml
+  const sectionsHtml = locHtml + wellTestHtml + eqpHtml + issueHtml + photosHtml
 
   return { id, wfValue, deeplinkHtml, sectionsHtml }
 }
@@ -412,7 +412,7 @@ export function weeklyReminderEmail(
     const wellTest = hasWellTest(t)
       ? wellTestRows(t).map(([label, value]) => `${label}: ${value}`).join('<br>')
       : '—'
-    return `<tr>${cell(link)}${nowrapCell(statusBadge)}${cell(clean(t.Asset))}${nowrapCell(locType)}${cell(wfName)}${cell(clean(t.Equipment))}${nowrapCell(wellTest)}${cell(clean(t.Created_by_Name))}${cell(clean(t.assigned_foreman))}${cell(clean(t.Issue_Description))}</tr>`
+    return `<tr>${cell(link)}${nowrapCell(statusBadge)}${cell(clean(t.Asset))}${nowrapCell(locType)}${cell(wfName)}${nowrapCell(wellTest)}${cell(clean(t.Equipment))}${cell(clean(t.Created_by_Name))}${cell(clean(t.assigned_foreman))}${cell(clean(t.Issue_Description))}</tr>`
   }).join('')
 
   const ticketCount = tickets.length
@@ -430,8 +430,8 @@ export function weeklyReminderEmail(
           <th style="padding:8px 10px;text-align:left;">Asset</th>
           <th style="padding:8px 10px;text-align:left;">Location Type</th>
           <th style="padding:8px 10px;text-align:left;">Well / Facility</th>
-          <th style="padding:8px 10px;text-align:left;">Equipment</th>
           <th style="padding:8px 10px;text-align:left;">Well Test</th>
+          <th style="padding:8px 10px;text-align:left;">Equipment</th>
           <th style="padding:8px 10px;text-align:left;">Created By</th>
           <th style="padding:8px 10px;text-align:left;">Assigned Foreman</th>
           <th style="padding:8px 10px;text-align:left;">Issue</th>

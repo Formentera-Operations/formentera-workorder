@@ -462,6 +462,22 @@ export default function MaintenanceFormPage() {
           }}
         />
 
+        {/* Well Test section — wells only */}
+        {isWellTicket && (
+          <div className="pt-2">
+            <WellTestFields
+              values={wellTest}
+              required
+              disabled={!form.Well}
+              hint={wellTestHint}
+              onChange={patch => {
+                wellTestTouched.current = true
+                setWellTest(v => ({ ...v, ...patch }))
+              }}
+            />
+          </div>
+        )}
+
         {/* Problem Equipment section */}
         <div className="pt-2">
           <h3 className="text-lg font-bold text-gray-900 mb-4">Problem Equipment</h3>
@@ -490,22 +506,6 @@ export default function MaintenanceFormPage() {
             />
           </div>
         </div>
-
-        {/* Well Test section — wells only */}
-        {isWellTicket && (
-          <div className="pt-2">
-            <WellTestFields
-              values={wellTest}
-              required
-              disabled={!form.Well}
-              hint={wellTestHint}
-              onChange={patch => {
-                wellTestTouched.current = true
-                setWellTest(v => ({ ...v, ...patch }))
-              }}
-            />
-          </div>
-        )}
 
         {/* Duplicate ticket warning */}
         {duplicates.length > 0 && !duplicateBannerDismissed && (

@@ -872,6 +872,19 @@ export default function MaintenanceTicketPage() {
               </div>
             </Accordion>
 
+            {(ticket.Location_Type === 'Well' || hasWellTest(ticket)) && (
+              <Accordion title="Well Test" forceOpen={expandAll}>
+                <div>
+                  {wellTestRows(ticket).map(([label, value]) => (
+                    <div key={label} className="detail-row">
+                      <span className="detail-label">{label}</span>
+                      <span className="detail-value">{value}</span>
+                    </div>
+                  ))}
+                </div>
+              </Accordion>
+            )}
+
             <Accordion title="Equipment Details" forceOpen={expandAll}>
               <div>
                 {[
@@ -885,19 +898,6 @@ export default function MaintenanceTicketPage() {
                 ))}
               </div>
             </Accordion>
-
-            {(ticket.Location_Type === 'Well' || hasWellTest(ticket)) && (
-              <Accordion title="Well Test" forceOpen={expandAll}>
-                <div>
-                  {wellTestRows(ticket).map(([label, value]) => (
-                    <div key={label} className="detail-row">
-                      <span className="detail-label">{label}</span>
-                      <span className="detail-value">{value}</span>
-                    </div>
-                  ))}
-                </div>
-              </Accordion>
-            )}
 
             <Accordion title="Issue Details" forceOpen={expandAll}>
               <div>
@@ -1069,6 +1069,29 @@ export default function MaintenanceTicketPage() {
               />
             )}
 
+            {/* Well Test — wells only */}
+            {irForm.Location_Type === 'Well' && (
+              <WellTestFields
+                values={{
+                  oil: (irForm.Well_Test_Oil_Rate as string) || '',
+                  gas: (irForm.Well_Test_Gas_Rate as string) || '',
+                  water: (irForm.Well_Test_Water_Rate as string) || '',
+                  date: (irForm.Well_Test_Date as string) || '',
+                }}
+                disabled={isReadOnly}
+                hint={irForm.Well !== (ticket.Well || '')
+                  ? 'The well changed, so the previous well test was cleared. Enter the daily rates for this well.'
+                  : 'Daily rates from the well test.'}
+                onChange={patch => setIrForm(f => ({
+                  ...f,
+                  ...(patch.oil !== undefined ? { Well_Test_Oil_Rate: patch.oil } : {}),
+                  ...(patch.gas !== undefined ? { Well_Test_Gas_Rate: patch.gas } : {}),
+                  ...(patch.water !== undefined ? { Well_Test_Water_Rate: patch.water } : {}),
+                  ...(patch.date !== undefined ? { Well_Test_Date: patch.date } : {}),
+                }))}
+              />
+            )}
+
             {/* Problem Equipment */}
             <div>
               <h3 className="text-lg font-bold text-gray-900 mb-4">Problem Equipment</h3>
@@ -1093,29 +1116,6 @@ export default function MaintenanceTicketPage() {
                 />
               </div>
             </div>
-
-            {/* Well Test — wells only */}
-            {irForm.Location_Type === 'Well' && (
-              <WellTestFields
-                values={{
-                  oil: (irForm.Well_Test_Oil_Rate as string) || '',
-                  gas: (irForm.Well_Test_Gas_Rate as string) || '',
-                  water: (irForm.Well_Test_Water_Rate as string) || '',
-                  date: (irForm.Well_Test_Date as string) || '',
-                }}
-                disabled={isReadOnly}
-                hint={irForm.Well !== (ticket.Well || '')
-                  ? 'The well changed, so the previous well test was cleared. Enter the daily rates for this well.'
-                  : 'Daily rates from the well test.'}
-                onChange={patch => setIrForm(f => ({
-                  ...f,
-                  ...(patch.oil !== undefined ? { Well_Test_Oil_Rate: patch.oil } : {}),
-                  ...(patch.gas !== undefined ? { Well_Test_Gas_Rate: patch.gas } : {}),
-                  ...(patch.water !== undefined ? { Well_Test_Water_Rate: patch.water } : {}),
-                  ...(patch.date !== undefined ? { Well_Test_Date: patch.date } : {}),
-                }))}
-              />
-            )}
 
             {/* Issue Details */}
             <div>
